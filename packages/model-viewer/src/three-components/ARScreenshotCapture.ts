@@ -48,7 +48,8 @@ export interface XRCamera {
   readonly height: number;
 }
 
-// XRView.camera is part of the Raw Camera Access API but absent from @types/webxr.
+// XRView.camera is part of the Raw Camera Access API but absent
+// from @types/webxr.
 // TODO: remove once @types/webxr@>0.5.24 adds XRView.camera.
 export interface XRViewWithCamera extends XRView {
   readonly camera?: XRCamera;
@@ -70,14 +71,16 @@ export class ARScreenshotCapture {
 
   requestCapture(): Promise<Blob|null> {
     if (this.pendingCapture != null) {
-      return Promise.reject(new Error('AR screenshot capture is already in progress'));
+      return Promise.reject(
+          new Error('AR screenshot capture is already in progress'));
     }
     return new Promise((resolve, reject) => {
       this.pendingCapture = {resolve, reject};
     });
   }
 
-  processFrame(modelScene: Scene, sceneCamera: Camera, rawCamera: XRCamera|null): void {
+  processFrame(
+      modelScene: Scene, sceneCamera: Camera, rawCamera: XRCamera|null): void {
     const pending = this.pendingCapture;
     if (pending == null) {
       return;
@@ -129,13 +132,19 @@ export class ARScreenshotCapture {
     return {mesh, material};
   }
 
-  private async capture(modelScene: Scene, sceneCamera: Camera, rawCamera: XRCamera): Promise<Blob|null> {
+  private async capture(
+      modelScene: Scene, sceneCamera: Camera,
+      rawCamera: XRCamera): Promise<Blob|null> {
     const renderer = this.threeRenderer;
 
-    // getCameraTexture() expects WebXRCamera (PerspectiveCamera) but the actual key is XRCamera.
-    // TODO: remove once @types/three@>0.182.0 correctly types getCameraTexture().
-    type GetCameraTextureParam = Parameters<typeof renderer.xr.getCameraTexture>[0];
-    const cameraTexture = renderer.xr.getCameraTexture(rawCamera as unknown as GetCameraTextureParam);
+    // getCameraTexture() expects WebXRCamera (PerspectiveCamera) but the actual
+    // key is XRCamera.
+    // TODO: remove once @types/three@>0.182.0 correctly types
+    // getCameraTexture().
+    type GetCameraTextureParam =
+        Parameters<typeof renderer.xr.getCameraTexture>[0];
+    const cameraTexture = renderer.xr.getCameraTexture(
+        rawCamera as unknown as GetCameraTextureParam);
     if (cameraTexture == null) {
       console.warn('No camera texture available for AR screenshot');
       return null;
@@ -161,7 +170,8 @@ export class ARScreenshotCapture {
     }
 
     const pixels = new Uint8Array(width * height * 4);
-    renderer.readRenderTargetPixels(this.renderTarget!, 0, 0, width, height, pixels);
+    renderer.readRenderTargetPixels(
+        this.renderTarget!, 0, 0, width, height, pixels);
     return pixelsToBlob(pixels, width, height);
   }
 
@@ -172,13 +182,15 @@ export class ARScreenshotCapture {
       });
       return;
     }
-    if (this.renderTarget.width !== width || this.renderTarget.height !== height) {
+    if (this.renderTarget.width !== width ||
+        this.renderTarget.height !== height) {
       this.renderTarget.setSize(width, height);
     }
   }
 }
 
-async function pixelsToBlob(pixels: Uint8Array, width: number, height: number): Promise<Blob|null> {
+async function pixelsToBlob(
+    pixels: Uint8Array, width: number, height: number): Promise<Blob|null> {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -189,8 +201,11 @@ async function pixelsToBlob(pixels: Uint8Array, width: number, height: number): 
   const rowBytes = width * 4;
   for (let y = 0; y < height; y++) {
     const srcOffset = (height - 1 - y) * rowBytes;
-    imageData.data.set(pixels.subarray(srcOffset, srcOffset + rowBytes), y * rowBytes);
+    imageData.data.set(
+        pixels.subarray(srcOffset, srcOffset + rowBytes), y * rowBytes);
   }
   ctx.putImageData(imageData, 0, 0);
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', SCREENSHOT_JPEG_QUALITY));
+  return new Promise(
+      (resolve) =>
+          canvas.toBlob(resolve, 'image/jpeg', SCREENSHOT_JPEG_QUALITY));
 }

@@ -132,8 +132,11 @@ export const XRMode = {
 } as const;
 export type XRMode = typeof XRMode[keyof typeof XRMode];
 
-export class ARRenderer extends EventDispatcher<
-    {status: {status: ARStatus}, tracking: {status: ARTracking}, cameraaccess: {granted: boolean}}> {
+export class ARRenderer extends EventDispatcher<{
+  status: {status: ARStatus},
+  tracking: {status: ARTracking},
+  cameraaccess: {granted: boolean}
+}> {
   public threeRenderer: WebGLRenderer;
   public currentSession: XRSession|null = null;
   public placeOnWall = false;
@@ -224,8 +227,8 @@ export class ARRenderer extends EventDispatcher<
         });
 
     const cameraAccessGranted =
-        (session as XRSessionWithEnabledFeatures).enabledFeatures?.includes(
-            'camera-access') ??
+        (session as XRSessionWithEnabledFeatures)
+            .enabledFeatures?.includes('camera-access') ??
         false;
     this.dispatchEvent({type: 'cameraaccess', granted: cameraAccessGranted});
 

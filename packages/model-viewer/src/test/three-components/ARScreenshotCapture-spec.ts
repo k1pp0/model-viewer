@@ -21,7 +21,10 @@ import {Camera, DataTexture, RGBAFormat, Scene, UnsignedByteType, WebGLRenderer}
 import {ARScreenshotCapture, type XRCamera} from '../../three-components/ARScreenshotCapture.js';
 import {Renderer} from '../../three-components/Renderer.js';
 
-const MOCK_XR_CAMERA: XRCamera = {width: 64, height: 64};
+const MOCK_XR_CAMERA: XRCamera = {
+  width: 64,
+  height: 64
+};
 
 suite('ARScreenshotCapture', () => {
   let threeRenderer: WebGLRenderer;
@@ -37,21 +40,22 @@ suite('ARScreenshotCapture', () => {
   });
 
   suite('when a capture is requested', () => {
-    test('rejects immediately if a capture is already in progress', async () => {
-      const first = capture.requestCapture();
+    test(
+        'rejects immediately if a capture is already in progress', async () => {
+          const first = capture.requestCapture();
 
-      let caught: Error|null = null;
-      try {
-        await capture.requestCapture();
-      } catch (e) {
-        caught = e as Error;
-      }
-      expect(caught).to.not.equal(null);
-      expect(caught!.message).to.include('already in progress');
+          let caught: Error|null = null;
+          try {
+            await capture.requestCapture();
+          } catch (e) {
+            caught = e as Error;
+          }
+          expect(caught).to.not.equal(null);
+          expect(caught!.message).to.include('already in progress');
 
-      capture.processFrame(new Scene(), new Camera(), null);
-      await first;
-    });
+          capture.processFrame(new Scene(), new Camera(), null);
+          await first;
+        });
   });
 
   suite('when processing a frame', () => {
@@ -79,29 +83,35 @@ suite('ARScreenshotCapture', () => {
         (threeRenderer.xr as any).getCameraTexture = originalGetCameraTexture;
       });
 
-      test('resolves with null when no camera texture is available', async () => {
-        (threeRenderer.xr as any).getCameraTexture = () => undefined;
+      test(
+          'resolves with null when no camera texture is available',
+          async () => {
+            (threeRenderer.xr as any).getCameraTexture = () => undefined;
 
-        const promise = capture.requestCapture();
-        capture.processFrame(new Scene(), new Camera(), MOCK_XR_CAMERA);
-        expect(await promise).to.equal(null);
-      });
+            const promise = capture.requestCapture();
+            capture.processFrame(new Scene(), new Camera(), MOCK_XR_CAMERA);
+            expect(await promise).to.equal(null);
+          });
 
-      test('resolves with a JPEG Blob when a camera texture is available',
-           async () => {
-             const fakeTexture = new DataTexture(
-                 new Uint8Array([128, 128, 128, 255]), 1, 1, RGBAFormat,
-                 UnsignedByteType);
-             fakeTexture.needsUpdate = true;
-             (threeRenderer.xr as any).getCameraTexture = () => fakeTexture;
+      test(
+          'resolves with a JPEG Blob when a camera texture is available',
+          async () => {
+            const fakeTexture = new DataTexture(
+                new Uint8Array([128, 128, 128, 255]),
+                1,
+                1,
+                RGBAFormat,
+                UnsignedByteType);
+            fakeTexture.needsUpdate = true;
+            (threeRenderer.xr as any).getCameraTexture = () => fakeTexture;
 
-             const promise = capture.requestCapture();
-             capture.processFrame(new Scene(), new Camera(), MOCK_XR_CAMERA);
-             const result = await promise;
+            const promise = capture.requestCapture();
+            capture.processFrame(new Scene(), new Camera(), MOCK_XR_CAMERA);
+            const result = await promise;
 
-             expect(result).to.be.instanceOf(Blob);
-             expect(result!.type).to.equal('image/jpeg');
-           });
+            expect(result).to.be.instanceOf(Blob);
+            expect(result!.type).to.equal('image/jpeg');
+          });
     });
   });
 
