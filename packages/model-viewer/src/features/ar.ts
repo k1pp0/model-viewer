@@ -49,6 +49,10 @@ export interface ARTrackingDetails {
   status: ARTracking;
 }
 
+export interface ARCameraAccessDetails {
+  granted: boolean;
+}
+
 const $arButtonContainer = Symbol('arButtonContainer');
 const $enterARWithWebXR = Symbol('enterARWithWebXR');
 export const $openSceneViewer = Symbol('openSceneViewer');
@@ -62,6 +66,7 @@ const $preload = Symbol('preload');
 const $onARButtonContainerClick = Symbol('onARButtonContainerClick');
 const $onARStatus = Symbol('onARStatus');
 const $onARTracking = Symbol('onARTracking');
+const $onARCameraAccess = Symbol('onARCameraAccess');
 const $onARTap = Symbol('onARTap');
 const $selectARMode = Symbol('selectARMode');
 const $triggerLoad = Symbol('triggerLoad');
@@ -74,8 +79,10 @@ export declare interface ARInterface {
   iosSrc: string|null;
   xrEnvironment: boolean;
   arUsdzMaxTextureSize: string;
+  arScreenshot: boolean;
   readonly canActivateAR: boolean;
   activateAR(): Promise<void>;
+  requestARScreenshot(): Promise<Blob|null>;
 }
 
 export const ARMixin = <T extends Constructor<ModelViewerElementBase>>(
@@ -98,6 +105,9 @@ export const ARMixin = <T extends Constructor<ModelViewerElementBase>>(
 
     @property({type: Boolean, attribute: 'xr-environment'})
     xrEnvironment: boolean = false;
+
+    @property({type: Boolean, attribute: 'ar-screenshot'})
+    arScreenshot: boolean = false;
 
     get canActivateAR(): boolean {
       return this[$arMode] !== ARMode.NONE;
@@ -141,6 +151,11 @@ export const ARMixin = <T extends Constructor<ModelViewerElementBase>>(
           'ar-tracking', {detail: {status}}));
     };
 
+    private[$onARCameraAccess] = ({granted}: {granted: boolean}) => {
+      this.dispatchEvent(new CustomEvent<ARCameraAccessDetails>(
+          'ar-camera-access', {detail: {granted}}));
+    };
+
     private[$onARTap] = (event: Event) => {
       if ((event as any).data == '_apple_ar_quicklook_button_tapped') {
         this.dispatchEvent(new CustomEvent('quick-look-button-tapped'));
@@ -157,6 +172,9 @@ export const ARMixin = <T extends Constructor<ModelViewerElementBase>>(
 
         this[$renderer].arRenderer.addEventListener(
             'tracking', this[$onARTracking]);
+
+        this[$renderer].arRenderer.addEventListener(
+            'cameraaccess', this[$onARCameraAccess]);
       }
 
       this[$arAnchor].addEventListener('message', this[$onARTap]);
@@ -170,6 +188,8 @@ export const ARMixin = <T extends Constructor<ModelViewerElementBase>>(
             'status', this[$onARStatus]);
         this[$renderer].arRenderer.removeEventListener(
             'tracking', this[$onARTracking]);
+        this[$renderer].arRenderer.removeEventListener(
+            'cameraaccess', this[$onARCameraAccess]);
       }
 
       this[$arAnchor].removeEventListener('message', this[$onARTap]);
@@ -221,6 +241,19 @@ export const ARMixin = <T extends Constructor<ModelViewerElementBase>>(
 configuration or device capabilities');
           break;
       }
+    }
+
+    /**
+     * Schedules a JPEG screenshot of the current AR view composited with the
+     * live camera feed for the next XRFrame. Requires the `ar-screenshot`
+     * attribute and the camera-access optional feature to have been granted
+     * by the browser.
+     *
+     * @returns A Promise that resolves with a JPEG Blob, or null if
+     *          camera-access was not granted or no AR session is active.
+     */
+    async requestARScreenshot(): Promise<Blob|null> {
+      return this[$renderer].arRenderer.requestScreenshot();
     }
 
     async[$selectARMode]() {
@@ -287,6 +320,7 @@ configuration or device capabilities');
             'click', this[$onARButtonContainerClick]);
         const {arRenderer} = this[$renderer];
         arRenderer.placeOnWall = this.arPlacement === 'wall';
+        arRenderer.enableScreenshot = this.arScreenshot;
         await arRenderer.present(this[$scene], this.xrEnvironment);
       } catch (error) {
         console.warn('Error while trying to present in AR with WebXR');
