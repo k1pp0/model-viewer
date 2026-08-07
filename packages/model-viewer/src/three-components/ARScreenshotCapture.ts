@@ -27,14 +27,10 @@ const RAW_CAMERA_QUAD_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D cameraTex;
   varying vec2 vUv;
 
-  // Decode sRGB camera texture to linear; the sRGB render target re-encodes once.
-  vec3 sRGBToLinear(vec3 c) {
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-  }
-
+  // The camera texture is already sRGB-encoded and the capture target stores
+  // sRGB values as-is (no hardware encode), so texels pass through untouched.
   void main() {
-    vec4 color = texture2D(cameraTex, vUv);
-    gl_FragColor = vec4(sRGBToLinear(color.rgb), color.a);
+    gl_FragColor = texture2D(cameraTex, vUv);
   }
 `;
 
@@ -162,6 +158,9 @@ export class ARScreenshotCapture {
       // so the composite scene renders to the offscreen render target instead.
       renderer.xr.enabled = false;
       renderer.setRenderTarget(this.renderTarget);
+      // Force GL write masks on, mirroring Shadow.render().
+      renderer.state.buffers.color.setMask(true);
+      renderer.state.buffers.depth.setMask(true);
       renderer.render(modelScene, sceneCamera);
     } finally {
       renderer.xr.enabled = wasXrEnabled;
@@ -180,6 +179,13 @@ export class ARScreenshotCapture {
       this.renderTarget = new WebGLRenderTarget(width, height, {
         colorSpace: SRGBColorSpace,
       });
+      // Mimic the live XR framebuffer (three.js #23278): renderer.toneMapping
+      // and shader-side sRGB encoding apply, while RGBA8 storage avoids a
+      // second hardware encode and keeps blending in sRGB space — otherwise
+      // the semi-transparent AR floor shadow captures at half strength.
+      (this.renderTarget as WebGLRenderTarget & {isXRRenderTarget?: boolean})
+          .isXRRenderTarget = true;
+      this.renderTarget.texture.internalFormat = 'RGBA8';
       return;
     }
     if (this.renderTarget.width !== width ||
