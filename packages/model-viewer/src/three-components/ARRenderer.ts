@@ -21,6 +21,7 @@ import {$currentBackground, $currentEnvironmentMap} from '../features/environmen
 import ModelViewerElementBase from '../model-viewer-base.js';
 import {assertIsArCandidate} from '../utilities.js';
 
+import {ARScreenshotCapture, type XRViewWithCamera} from './ARScreenshotCapture.js';
 import {Damper} from './Damper.js';
 import {ModelScene} from './ModelScene.js';
 import {PlacementBox} from './PlacementBox.js';
@@ -124,11 +125,15 @@ export const XRMode = {
 } as const;
 export type XRMode = typeof XRMode[keyof typeof XRMode];
 
-export class ARRenderer extends EventDispatcher<
-    {status: {status: ARStatus}, tracking: {status: ARTracking}}> {
+export class ARRenderer extends EventDispatcher<{
+  status: {status: ARStatus},
+  tracking: {status: ARTracking},
+  cameraaccess: {granted: boolean}
+}> {
   public threeRenderer: WebGLRenderer;
   public currentSession: XRSession|null = null;
   public placeOnWall = false;
+  public enableScreenshot = false;
 
   private placementBox: PlacementBox|null = null;
   private menuPanel: XRMenuPanel|null = null;
@@ -148,6 +153,7 @@ export class ARRenderer extends EventDispatcher<
   private xrController1: XRController|null = null;
   private xrController2: XRController|null = null;
   private selectedXRController: XRController|null = null;
+  private screenshotCapture: ARScreenshotCapture|null = null;
 
   private tracking = true;
   private frames = 0;
@@ -201,16 +207,33 @@ export class ARRenderer extends EventDispatcher<
   async resolveARSession(): Promise<XRSession> {
     assertIsArCandidate();
 
+    const optionalFeatures = ['hit-test', 'dom-overlay', 'light-estimation'];
+    if (this.enableScreenshot) {
+      optionalFeatures.push('camera-access');
+    }
+
     const session: XRSession =
         await navigator.xr!.requestSession!('immersive-ar', {
           requiredFeatures: [],
-          optionalFeatures: ['hit-test', 'dom-overlay', 'light-estimation'],
+          optionalFeatures,
           domOverlay: this.overlay ? {root: this.overlay} : undefined
         });
+
+    const cameraAccessGranted =
+        session.enabledFeatures?.includes('camera-access') ?? false;
+    if (this.enableScreenshot) {
+      this.dispatchEvent({type: 'cameraaccess', granted: cameraAccessGranted});
+    }
 
     this.threeRenderer.xr.setReferenceSpaceType('local');
 
     await this.threeRenderer.xr.setSession(session);
+
+    // XRWebGLBinding requires the GL context to be XR-compatible, which
+    // setSession() guarantees via gl.makeXRCompatible(). Create after await.
+    if (cameraAccessGranted) {
+      this.screenshotCapture = new ARScreenshotCapture(this.threeRenderer);
+    }
 
     this.threeRenderer.xr.cameraAutoUpdate = false;
 
@@ -222,6 +245,18 @@ export class ARRenderer extends EventDispatcher<
    */
   get presentedScene() {
     return this._presentedScene;
+  }
+
+  /**
+   * Schedule a screenshot for the next XRFrame. Resolves with null if
+   * camera-access was not granted or no AR session is active.
+   */
+  requestScreenshot(): Promise<Blob|null> {
+    if (this.screenshotCapture == null) {
+      console.warn('No active AR session or camera access for screenshot');
+      return Promise.resolve(null);
+    }
+    return this.screenshotCapture.requestCapture();
   }
 
   /**
@@ -723,6 +758,11 @@ export class ARRenderer extends EventDispatcher<
       this.overlay = null;
     }
     this.worldSpaceInitialPlacementDone = false;
+
+    if (this.screenshotCapture != null) {
+      this.screenshotCapture.dispose();
+      this.screenshotCapture = null;
+    }
 
     if (this.resolveCleanup != null) {
       this.resolveCleanup!();
@@ -1288,7 +1328,7 @@ export class ARRenderer extends EventDispatcher<
     }
   }
 
-  private handleFirstView(frame: XRFrame, time: number) {
+  private handleFirstView(frame: XRFrame, time: number, view: XRView) {
     // Skip moveToFloor for world-space mode after initial placement to prevent
     // overriding
     if (this.xrMode !== XRMode.WORLD_SPACE ||
@@ -1303,6 +1343,13 @@ export class ARRenderer extends EventDispatcher<
     this.lastTick = time;
 
     this.presentedScene!.renderShadow(this.threeRenderer);
+
+    if (this.screenshotCapture != null) {
+      const sceneCamera = this.threeRenderer.xr.getCamera().cameras[0];
+      const rawCamera = (view as XRViewWithCamera).camera ?? null;
+      this.screenshotCapture.processFrame(
+          this.presentedScene!, sceneCamera, rawCamera);
+    }
   }
 
   /**
@@ -1358,7 +1405,7 @@ export class ARRenderer extends EventDispatcher<
       this.updateView(view);
 
       if (isFirstView) {
-        this.handleFirstView(frame, time);
+        this.handleFirstView(frame, time, view);
         isFirstView = false;
       }
 
