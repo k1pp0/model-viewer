@@ -371,6 +371,11 @@
         "links": [
           "<a href=\"../examples/augmentedreality/#ar\"><span class='attribute'>xr-environment</span> example</a>"
         ]
+      },
+      {
+        "name": "ar-screenshot",
+        "htmlName": "arScreenshot",
+        "description": "Enables AR screenshot capture in WebXR mode by requesting the camera-access optional feature when the AR session starts. If the user grants camera access, <span class='attribute'>requestARScreenshot()</span> can then capture a JPEG of the AR view, including both the camera feed and the rendered model. The <span class='attribute'>ar-camera-access</span> event reports whether access was granted. Note that the WebXR Raw Camera Access API is currently only supported by Chrome on Android; on other platforms this attribute has no effect."
       }
     ],
     "CSS": [
@@ -411,6 +416,11 @@
         "name": "activateAR()",
         "htmlName": "activateAR",
         "description": "Activates AR. Note that this method most likely has to be called synchronous from a user interaction handler or it will most likely be ignored."
+      },
+      {
+        "name": "requestARScreenshot()",
+        "htmlName": "requestARScreenshot",
+        "description": "Returns a promise that resolves with a JPEG <code>Blob</code> of the current WebXR AR view — the camera feed composited with the rendered model — captured on the next frame. Resolves with null if no AR session is active or camera access was not granted. Requires the <span class='attribute'>ar-screenshot</span> attribute."
       }
     ],
     "Events": [
@@ -429,6 +439,11 @@
         "links": [
           "<a href=\"../examples/augmentedreality/#sceneViewer\"><span class='attribute'>ar-tracking</span> example</a>"
         ]
+      },
+      {
+        "name": "ar-camera-access",
+        "htmlName": "arCameraAccess",
+        "description": "Fired once after a WebXR AR session starts when the <span class='attribute'>ar-screenshot</span> attribute is set. The event.detail.granted property is true if the browser granted the camera-access feature, in which case <span class='attribute'>requestARScreenshot()</span> is able to capture; use this to show or hide a capture button. This event is only enabled for WebXR AR sessions."
       },
       {
         "name": "quick-look-button-tapped",
